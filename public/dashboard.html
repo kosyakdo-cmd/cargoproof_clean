@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard</title>
+
+<link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+<!-- HEADER -->
+<div class="topbar">
+  <div class="company" id="companyName">...</div>
+
+  <div class="menu">
+    <select id="lang" class="lang" onchange="setLang(this.value)">
+      <option value="en">EN</option>
+      <option value="pl">PL</option>
+      <option value="uk">UA</option>
+    </select>
+
+    <button onclick="goDashboard()" id="navDashboard">🏠 Dashboard</button>
+    <button onclick="goUpload()" id="navUpload">📸 Upload</button>
+    <button onclick="goGallery()" id="navGallery">🖼 Gallery</button>
+    <button onclick="goDrivers()" id="navDrivers">👤 Drivers</button>
+    <button onclick="logout()" id="navLogout">🚪 Logout</button>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- COMPANY -->
+<div class="card">
+  <h3 id="titleCompany">Company</h3>
+
+  <p><b id="labelName">Name:</b> <span id="companyNameText">-</span></p>
+
+  <input id="address" disabled>
+  <input id="nip" disabled>
+  <input id="regon" disabled>
+
+  <div id="editBox">
+    <button class="btn" onclick="enableEdit()" id="editBtn">Edit</button>
+  </div>
+
+  <div id="saveBox" style="display:none;">
+    <button class="btn" onclick="save()" id="saveBtn">Save</button>
+    <button class="btn" onclick="cancelEdit()" id="cancelBtn">Cancel</button>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="card">
+  <h3 id="titleStats">Statistics</h3>
+
+  <div class="stat" id="statContainers">Containers: -</div>
+  <div class="stat" id="statDamages">Damages: -</div>
+  <div class="stat" id="statDrivers">Drivers: -</div>
+  <div class="stat" id="statLast">Last activity: -</div>
+</div>
+
+<!-- SUPPORT -->
+<div class="card">
+  <h3 id="titleSupport">Support</h3>
+
+  <textarea id="supportMsg"></textarea>
+
+  <button class="btn" onclick="sendSupport()" id="sendBtn">Send</button>
+</div>
+
+</div>
+
+<script>
+
+const API = 'http://localhost:3000/api';
+let original = {};
+let editing = false;
+
+/* 🔒 TOKEN */
+if (!localStorage.getItem('token')) {
+  window.location.href = 'auth.html';
+}
+
+function $(id){ return document.getElementById(id); }
+
+
+// 🌍 МОВИ
+let lang = localStorage.getItem('lang') || 'uk';
+
+const translations = {
+  en: {
+    dashboard: "Dashboard",
+    upload: "Upload",
+    gallery: "Gallery",
+    drivers: "Drivers",
+    logout: "Logout",
+    company: "Company",
+    name: "Name",
+    edit: "Edit",
+    save: "Save",
+    cancel: "Cancel",
+    stats: "Statistics",
+    containers: "Containers",
+    damages: "Damages",
+    driversCount: "Drivers",
+    last: "Last activity",
+    support: "Support",
+    send: "Send"
+  },
+  pl: {
+    dashboard: "Panel",
+    upload: "Upload",
+    gallery: "Galeria",
+    drivers: "Kierowcy",
+    logout: "Wyloguj",
+    company: "Firma",
+    name: "Nazwa",
+    edit: "Edytuj",
+    save: "Zapisz",
+    cancel: "Anuluj",
+    stats: "Statystyki",
+    containers: "Kontenery",
+    damages: "Uszkodzenia",
+    driversCount: "Kierowcy",
+    last: "Ostatnia aktywność",
+    support: "Wsparcie",
+    send: "Wyślij"
+  },
+  uk: {
+    dashboard: "Кабінет",
+    upload: "Завантаження",
+    gallery: "Галерея",
+    drivers: "Водії",
+    logout: "Вийти",
+    company: "Компанія",
+    name: "Назва",
+    edit: "Редагувати",
+    save: "Зберегти",
+    cancel: "Скасувати",
+    stats: "Статистика",
+    containers: "Контейнери",
+    damages: "Пошкодження",
+    driversCount: "Водії",
+    last: "Остання активність",
+    support: "Підтримка",
+    send: "Надіслати"
+  }
+};
+
+function applyLang(){
+  const t = translations[lang];
+
+  $('navDashboard').innerText = "🏠 " + t.dashboard;
+  $('navUpload').innerText = "📸 " + t.upload;
+  $('navGallery').innerText = "🖼 " + t.gallery;
+  $('navDrivers').innerText = "👤 " + t.drivers;
+  $('navLogout').innerText = "🚪 " + t.logout;
+
+  $('titleCompany').innerText = t.company;
+  $('labelName').innerText = t.name + ":";
+
+  $('editBtn').innerText = t.edit;
+  $('saveBtn').innerText = t.save;
+  $('cancelBtn').innerText = t.cancel;
+
+  $('titleStats').innerText = t.stats;
+  $('titleSupport').innerText = t.support;
+  $('sendBtn').innerText = t.send;
+
+  document.getElementById('lang').value = lang;
+}
+
+function setLang(l){
+  lang = l;
+  localStorage.setItem('lang', l);
+  applyLang();
+}
+
+
+// LOAD COMPANY
+async function loadCompany(){
+  try {
+    const res = await fetch(API+'/company/me',{
+      headers:{ Authorization:'Bearer '+localStorage.getItem('token') }
+    });
+
+    const data = await res.json();
+
+    original = {...data};
+
+    $('companyName').innerText = data.name || 'NO NAME';
+    $('companyNameText').innerText = data.name || 'NO NAME';
+
+    $('address').value = data.address || '';
+    $('nip').value = data.nip || '';
+    $('regon').value = data.regon || '';
+
+  } catch (e){
+    console.error("Company load error", e);
+  }
+}
+
+
+// LOAD STATS
+async function loadStats(){
+  try {
+    const res = await fetch(API+'/stats',{
+      headers:{ Authorization:'Bearer '+localStorage.getItem('token') }
+    });
+
+    const data = await res.json();
+
+    const t = translations[lang];
+
+    $('statContainers').innerText = t.containers + ": " + data.containers;
+    $('statDamages').innerText = t.damages + ": " + data.damages;
+    $('statDrivers').innerText = t.driversCount + ": " + data.drivers;
+    $('statLast').innerText = t.last + ": " + data.lastActivity;
+
+  } catch(e){
+    console.error(e);
+  }
+}
+
+
+// EDIT
+function enableEdit(){
+  editing = true;
+
+  $('address').disabled = false;
+  $('nip').disabled = false;
+  $('regon').disabled = false;
+
+  $('editBox').style.display="none";
+  $('saveBox').style.display="block";
+}
+
+function cancelEdit(){
+  editing = false;
+
+  $('address').value = original.address;
+  $('nip').value = original.nip;
+  $('regon').value = original.regon;
+
+  $('address').disabled = true;
+  $('nip').disabled = true;
+  $('regon').disabled = true;
+
+  $('editBox').style.display="block";
+  $('saveBox').style.display="none";
+}
+
+
+// SAVE
+async function save(){
+  const newData = {
+    address: $('address').value,
+    nip: $('nip').value,
+    regon: $('regon').value
+  };
+
+  const res = await fetch(API+'/company/update',{
+    method:'PUT',
+    headers:{
+      'Content-Type':'application/json',
+      Authorization:'Bearer '+localStorage.getItem('token')
+    },
+    body: JSON.stringify(newData)
+  });
+
+  const data = await res.json();
+
+  if(data.error){
+    alert(data.error);
+  } else {
+    alert("Saved ✅");
+    cancelEdit();
+    loadCompany();
+  }
+}
+
+
+// SUPPORT
+async function sendSupport() {
+  const msg = $('supportMsg').value;
+  if (!msg) return;
+
+  try {
+    const res = await fetch(API + '/support', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + localStorage.getItem('token')
+      },
+      body: JSON.stringify({ message: msg })
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      alert("Message sent ✅");
+      $('supportMsg').value = "";
+    } else {
+      alert("Error sending");
+    }
+
+  } catch (err) {
+    console.error(err);
+    alert("Server error");
+  }
+}
+
+
+// NAV
+function goDashboard(){ window.location.href='dashboard.html'; }
+function goUpload(){ window.location.href='index.html'; }
+function goGallery(){ window.location.href='gallery.html'; }
+function goDrivers(){ window.location.href='drivers.html'; }
+
+function logout(){
+  localStorage.removeItem('token');
+  window.location.href='auth.html';
+}
+
+
+// ACTIVE TAB
+document.getElementById('navDashboard').classList.add('active');
+
+
+// INIT
+applyLang();
+loadCompany();
+loadStats();
+
+</script>
+
+</body>
+</html>

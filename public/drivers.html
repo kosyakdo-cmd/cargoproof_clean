@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Drivers</title>
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="topbar">
+  <div class="company" id="companyName">...</div>
+
+  <div class="menu">
+    <button onclick="go('dashboard.html')">🏠 Dashboard</button>
+    <button onclick="go('index.html')">📸 Upload</button>
+    <button onclick="go('gallery.html')">🖼 Gallery</button>
+    <button onclick="go('drivers.html')">👤 Drivers</button>
+    <button onclick="logout()">🚪 Logout</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- LEFT -->
+  <div class="card">
+    <h2>Drivers Panel</h2>
+
+    <hr>
+
+    <h3>Add Driver</h3>
+
+    <input id="email" placeholder="Email">
+    <input id="password" placeholder="Password">
+    <input id="first_name" placeholder="First name">
+    <input id="last_name" placeholder="Last name">
+    <input id="phone" placeholder="Phone">
+
+    <button class="btn" onclick="createDriver()">Add</button>
+
+    <hr>
+
+    <h3>Search</h3>
+    <input id="search" placeholder="Search..." oninput="renderDrivers()">
+  </div>
+
+  <!-- RIGHT -->
+  <div class="card table-wrapper">
+    <h3>Drivers list</h3>
+
+    <table class="table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Email</th>
+          <th>First</th>
+          <th>Last</th>
+          <th>Phone</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="driversTable"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+
+const API = 'http://localhost:3000/api';
+
+function $(id){ return document.getElementById(id); }
+
+if (!localStorage.getItem('token')) {
+  location.href = 'auth.html';
+}
+
+function go(page){ location.href = page; }
+
+function logout(){
+  localStorage.removeItem('token');
+  location.href='auth.html';
+}
+
+// 🏢 COMPANY
+async function loadCompany(){
+  const res = await fetch(API+'/company/me',{
+    headers:{ Authorization:'Bearer '+localStorage.getItem('token') }
+  });
+
+  const data = await res.json();
+  $('companyName').innerText = data.name || 'NO NAME';
+}
+
+// 👥 DATA
+let drivers = [];
+
+async function loadDrivers(){
+  const res = await fetch(API+'/users/drivers',{
+    headers:{ Authorization:'Bearer '+localStorage.getItem('token') }
+  });
+
+  drivers = await res.json();
+  renderDrivers();
+}
+
+// 🎯 RENDER
+function renderDrivers(){
+  const search = $('search').value.toLowerCase();
+
+  $('driversTable').innerHTML = '';
+
+  drivers
+    .filter(d =>
+      (d.email||'').toLowerCase().includes(search) ||
+      (d.first_name||'').toLowerCase().includes(search) ||
+      (d.last_name||'').toLowerCase().includes(search)
+    )
+    .forEach(d => {
+
+      $('driversTable').innerHTML += `
+        <tr id="row-${d.id}">
+          <td>${d.id}</td>
+
+          <td><input class="email" value="${d.email}" disabled></td>
+          <td><input class="first" value="${d.first_name || ''}" disabled></td>
+          <td><input class="last" value="${d.last_name || ''}" disabled></td>
+          <td><input class="phone" value="${d.phone || ''}" disabled></td>
+
+          <td style="color:${d.is_active ? 'lightgreen' : 'red'}">
+            ${d.is_active ? 'Active' : 'Disabled'}
+          </td>
+
+          <td>
+            <button onclick="editDriver(${d.id})">✏️</button>
+            <button onclick="saveDriver(${d.id})">💾</button>
+            <button onclick="resetPass(${d.id})">🔑</button>
+
+            ${
+              d.is_active
+                ? `<button onclick="disableDriver(${d.id})">❌</button>`
+                : `<button onclick="enableDriver(${d.id})">✅</button>`
+            }
+          </td>
+        </tr>
+      `;
+    });
+}
+
+// ➕ CREATE
+async function createDriver(){
+
+  const data = {
+    email: $('email').value,
+    password: $('password').value,
+    first_name: $('first_name').value,
+    last_name: $('last_name').value,
+    phone: $('phone').value
+  };
+
+  const res = await fetch(API+'/users/create-driver',{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      Authorization:'Bearer '+localStorage.getItem('token')
+    },
+    body: JSON.stringify(data)
+  });
+
+  const result = await res.json();
+
+  if(result.error){
+    alert(result.error);
+  } else {
+    alert('Created ✅');
+    loadDrivers();
+  }
+}
+
+// ✏️ EDIT
+function editDriver(id){
+  const row = $('row-'+id);
+  row.querySelectorAll('input').forEach(i => i.disabled = false);
+}
+
+// 💾 SAVE
+async function saveDriver(id){
+  const row = $('row-'+id);
+
+  const data = {
+    email: row.querySelector('.email').value,
+    first_name: row.querySelector('.first').value,
+    last_name: row.querySelector('.last').value,
+    phone: row.querySelector('.phone').value
+  };
+
+  const res = await fetch(API+'/users/drivers/'+id,{
+    method:'PUT',
+    headers:{
+      'Content-Type':'application/json',
+      Authorization:'Bearer '+localStorage.getItem('token')
+    },
+    body: JSON.stringify(data)
+  });
+
+  const result = await res.json();
+
+  if(result.error){
+    alert(result.error);
+  } else {
+    alert('Saved ✅');
+    loadDrivers();
+  }
+}
+
+// 🔐 RESET
+async function resetPass(id){
+  if(!confirm('Reset password?')) return;
+
+  const res = await fetch(API+'/users/drivers/'+id+'/reset-password',{
+    method:'POST',
+    headers:{ Authorization:'Bearer '+localStorage.getItem('token') }
+  });
+
+  const data = await res.json();
+
+  if(data.success){
+    alert('New password: ' + data.newPassword);
+  } else {
+    alert('Error');
+  }
+}
+
+// 🔴 DISABLE
+async function disableDriver(id){
+  if(!confirm('Disable driver?')) return;
+
+  await fetch(API+'/users/drivers/'+id+'/disable',{
+    method:'PUT',
+    headers:{ Authorization:'Bearer '+localStorage.getItem('token') }
+  });
+
+  loadDrivers();
+}
+
+// 🟢 ENABLE
+async function enableDriver(id){
+  await fetch(API+'/users/drivers/'+id+'/enable',{
+    method:'PUT',
+    headers:{ Authorization:'Bearer '+localStorage.getItem('token') }
+  });
+
+  loadDrivers();
+}
+
+// 🚀 INIT
+window.onload = () => {
+  loadCompany();
+  loadDrivers();
+};
+
+</script>
+
+</body>
+</html>

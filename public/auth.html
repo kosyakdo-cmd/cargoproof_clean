@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>CargoProof Auth</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial;
+  background: #121212;
+  color: white;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+/* контейнер */
+.box {
+  background: #1c1c1c;
+  padding: 30px;
+  border-radius: 12px;
+  width: 320px;
+  position: relative;
+}
+
+/* мова */
+.lang {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: #2d2d2d;
+  color: white;
+  border: none;
+  padding: 5px;
+}
+
+/* заголовок */
+h2 {
+  margin-top: 10px;
+}
+
+/* кнопки режиму */
+.switch {
+  display: flex;
+  margin-bottom: 20px;
+}
+
+.switch button {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  background: #2d2d2d;
+  color: white;
+  cursor: pointer;
+}
+
+.switch button.active {
+  background: #555;
+}
+
+/* інпути */
+input {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px;
+  border: none;
+  border-radius: 6px;
+  background: #eaeaea;
+}
+
+/* кнопка */
+.main-btn {
+  width: 100%;
+  padding: 10px;
+  background: #2d2d2d;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="box">
+
+  <!-- МОВА -->
+  <select id="lang" class="lang" onchange="changeLang(this.value)">
+    <option value="en">EN</option>
+    <option value="pl">PL</option>
+    <option value="uk">UA</option>
+  </select>
+
+  <h2 id="title">🔐 Login</h2>
+
+  <div class="switch">
+    <button onclick="setMode('login')" id="btnLogin" class="active">Login</button>
+    <button onclick="setMode('register')" id="btnRegister">Register</button>
+  </div>
+
+  <div id="form"></div>
+
+  <button class="main-btn" id="submitBtn" onclick="submit()">Continue</button>
+
+</div>
+
+<script>
+
+let mode = "login";
+
+/* 🌍 словник */
+const translations = {
+  en: {
+    login: "Login",
+    register: "Register",
+    companyRegister: "Company Registration",
+    email: "Email",
+    password: "Password",
+    companyName: "Company name",
+    address: "Address",
+    nip: "NIP",
+    regon: "REGON",
+    continue: "Continue"
+  },
+  pl: {
+    login: "Logowanie",
+    register: "Rejestracja",
+    companyRegister: "Rejestracja firmy",
+    email: "Email",
+    password: "Hasło",
+    companyName: "Nazwa firmy",
+    address: "Adres",
+    nip: "NIP",
+    regon: "REGON",
+    continue: "Kontynuuj"
+  },
+  uk: {
+    login: "Вхід",
+    register: "Реєстрація",
+    companyRegister: "Реєстрація компанії",
+    email: "Email",
+    password: "Пароль",
+    companyName: "Назва компанії",
+    address: "Адреса",
+    nip: "NIP",
+    regon: "REGON",
+    continue: "Продовжити"
+  }
+};
+
+/* зміна мови */
+function changeLang(lang) {
+  localStorage.setItem('lang', lang);
+  applyLang(lang);
+}
+
+/* застосування мови */
+function applyLang(lang) {
+  const t = translations[lang];
+
+  if (mode === "login") {
+    document.getElementById('title').innerText = "🔐 " + t.login;
+  } else {
+    document.getElementById('title').innerText = "🏢 " + t.companyRegister;
+  }
+
+  document.getElementById('btnLogin').innerText = t.login;
+  document.getElementById('btnRegister').innerText = t.register;
+  document.getElementById('submitBtn').innerText = t.continue;
+
+  render(); // 🔥 перерендер форми з новою мовою
+}
+
+/* режим */
+function setMode(m) {
+  mode = m;
+
+  document.getElementById('btnLogin').classList.remove('active');
+  document.getElementById('btnRegister').classList.remove('active');
+
+  if (m === 'login') {
+    document.getElementById('btnLogin').classList.add('active');
+  } else {
+    document.getElementById('btnRegister').classList.add('active');
+  }
+
+  applyLang(getLang());
+}
+
+/* форма */
+function render() {
+  const form = document.getElementById('form');
+  const t = translations[getLang()];
+
+  if (mode === "login") {
+    form.innerHTML = `
+      <input id="email" placeholder="${t.email}">
+      <input id="password" type="password" placeholder="${t.password}">
+    `;
+  } else {
+    form.innerHTML = `
+      <input id="name" placeholder="${t.companyName}">
+      <input id="address" placeholder="${t.address}">
+      <input id="nip" placeholder="${t.nip}">
+      <input id="regon" placeholder="${t.regon}">
+      <hr>
+      <input id="email" placeholder="${t.email}">
+      <input id="password" type="password" placeholder="${t.password}">
+    `;
+  }
+}
+
+/* отримати мову */
+function getLang() {
+  return localStorage.getItem('lang') || 'en';
+}
+
+/* submit */
+async function submit() {
+  if (mode === "login") {
+    await login();
+  } else {
+    await register();
+  }
+}
+
+/* login */
+async function login() {
+  const res = await fetch('http://localhost:3000/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: document.getElementById('email').value,
+      password: document.getElementById('password').value
+    })
+  });
+
+  const data = await res.json();
+
+  if (data.token) {
+    localStorage.setItem('token', data.token);
+    window.location.href = 'dashboard.html';
+  } else {
+    alert(data.error || 'Login error');
+  }
+}
+
+/* register */
+async function register() {
+  const res = await fetch('http://localhost:3000/api/company/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: document.getElementById('name').value,
+      address: document.getElementById('address').value,
+      nip: document.getElementById('nip').value,
+      regon: document.getElementById('regon').value,
+      email: document.getElementById('email').value,
+      password: document.getElementById('password').value
+    })
+  });
+
+  const data = await res.json();
+
+  if (data.token) {
+    localStorage.setItem('token', data.token);
+    window.location.href = "dashboard.html";
+  } else {
+    alert("Registration error");
+  }
+}
+
+/* INIT */
+const savedLang = getLang();
+document.getElementById('lang').value = savedLang;
+applyLang(savedLang);
+
+</script>
+
+</body>
+</html>

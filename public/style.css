@@ -1,0 +1,130 @@
+body {
+  margin:0;
+  font-family: Arial;
+  background:#121212;
+  color:white;
+}
+
+/* TOPBAR */
+.topbar {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:15px 20px;
+  background:#1c1c1c;
+}
+
+.company {
+  font-weight:bold;
+  font-size:18px;
+}
+
+/* MENU */
+.menu {
+  display:flex;
+  align-items:center;
+}
+
+.menu button {
+  margin-right:10px;
+  padding:10px 14px;
+  border:none;
+  background:#2d2d2d;
+  color:white;
+  cursor:pointer;
+  border-radius:6px;
+}
+
+.menu button:hover {
+  background:#444;
+}
+
+.menu button.active {
+  background:#6c5ce7;
+}
+
+/* LANGUAGE */
+.lang {
+  background:#2d2d2d;
+  color:white;
+  border:none;
+  padding:6px;
+  margin-right:10px;
+  border-radius:6px;
+}
+
+/* 🔥 ГОЛОВНИЙ LAYOUT */
+.container {
+  display:flex;
+  gap:20px;
+  padding:20px;
+}
+
+/* ЛІВА ПАНЕЛЬ */
+.card {
+  background:#1c1c1c;
+  padding:20px;
+  border-radius:10px;
+  flex:1; /* 🔥 автоматична ширина */
+  min-width:300px;
+}
+
+/* ПРАВА ПАНЕЛЬ (таблиці) */
+.table-wrapper {
+  flex:2;
+}
+
+/* INPUT */
+input, textarea {
+  display:block;
+  margin-bottom:10px;
+  padding:10px;
+  width:100%;
+  border:none;
+  border-radius:6px;
+  background:#eaeaea;
+}
+
+/* DISABLED */
+input:disabled {
+  background:#555;
+  color:#aaa;
+}
+
+/* BUTTON */
+.btn {
+  padding:10px;
+  background:#2d2d2d;
+  color:white;
+  border:none;
+  cursor:pointer;
+  border-radius:6px;
+}
+
+.btn:hover {
+  background:#444;
+}
+
+/* TABLE */
+.table {
+  width:100%;
+  border-collapse:collapse;
+  margin-top:10px;
+}
+
+.table th,
+.table td {
+  padding:10px;
+  border-bottom:1px solid #333;
+  text-align:left;
+}
+
+.table tr:hover {
+  background:#1a1a1a;
+}
+
+/* STATS */
+.stat {
+  font-size:18px;
+  margin-bottom:10px;
+}

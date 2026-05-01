@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>CargoProof Upload PRO</title>
+
+<link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+<!-- 🔝 TOPBAR -->
+<div class="topbar">
+  <div class="company" id="companyName">...</div>
+
+  <div class="menu">
+    <select id="lang" class="lang" onchange="setLang(this.value)">
+      <option value="en">EN</option>
+      <option value="pl">PL</option>
+      <option value="uk">UA</option>
+    </select>
+
+    <button onclick="goDashboard()" id="navDashboard">🏠 Dashboard</button>
+    <button onclick="goUpload()" id="navUpload">📸 Upload</button>
+    <button onclick="goGallery()" id="navGallery">🖼 Gallery</button>
+    <button onclick="goDrivers()" id="navDrivers">👤 Drivers</button>
+    <button onclick="logout()">🚪 Logout</button>
+  </div>
+</div>
+
+<div class="container">
+
+<div class="card">
+
+<h2 id="title">📸 Інспекція контейнера</h2>
+
+<input id="container" placeholder="Контейнер">
+
+<p id="session" class="session"></p>
+
+<hr>
+
+<select id="side">
+  <option value="front">front</option>
+  <option value="back">back</option>
+  <option value="left">left</option>
+  <option value="right">right</option>
+  <option value="top">top</option>
+  <option value="inside">inside</option>
+</select>
+
+<input type="file" id="photo">
+
+<button class="btn" onclick="upload()" id="uploadBtn">📸 Завантажити</button>
+
+</div>
+
+</div>
+
+<script>
+
+const API = 'http://localhost:3000/api';
+
+if (!localStorage.getItem('token')) {
+  window.location.href = 'auth.html';
+}
+
+function $(id){ return document.getElementById(id); }
+
+// 🌍 МОВИ
+let lang = localStorage.getItem('lang') || 'uk';
+
+const translations = {
+  en: {
+    title: "📸 Container Inspection",
+    container: "Container",
+    upload: "📸 Upload",
+    fill: "Fill all fields",
+    success: "saved",
+    gps: "GPS not allowed"
+  },
+  pl: {
+    title: "📸 Inspekcja kontenera",
+    container: "Kontener",
+    upload: "📸 Wyślij",
+    fill: "Wypełnij wszystko",
+    success: "zapisano",
+    gps: "Brak dostępu do GPS"
+  },
+  uk: {
+    title: "📸 Інспекція контейнера",
+    container: "Контейнер",
+    upload: "📸 Завантажити",
+    fill: "Заповни все",
+    success: "збережено",
+    gps: "GPS не дозволено"
+  }
+};
+
+function applyLang(){
+  const t = translations[lang];
+
+  $('title').innerText = t.title;
+  $('container').placeholder = t.container;
+  $('uploadBtn').innerText = t.upload;
+
+  document.getElementById('lang').value = lang;
+}
+
+function setLang(l){
+  lang = l;
+  localStorage.setItem('lang', l);
+  applyLang();
+}
+
+// 🔥 COMPANY
+async function loadCompany(){
+  try {
+    const res = await fetch(API+'/company/me',{
+      headers:{ Authorization:'Bearer '+localStorage.getItem('token') }
+    });
+
+    const data = await res.json();
+    $('companyName').innerText = data.name || 'NO NAME';
+
+  } catch(e){
+    console.error(e);
+  }
+}
+
+// 🔥 SESSION
+let inspection_id = new Date().toISOString().replace(/[:.]/g, "-");
+
+$('session').innerText = "Інспекція: " + inspection_id;
+
+
+// ================= UPLOAD =================
+function upload() {
+
+  const file = $('photo').files[0];
+  const container = $('container').value;
+  const side = $('side').value;
+
+  if (!file || !container) {
+    alert(translations[lang].fill);
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+
+    const location = pos.coords.latitude + "," + pos.coords.longitude;
+
+    const formData = new FormData();
+
+    formData.append("photo", file);
+    formData.append("container", container);
+    formData.append("side", side);
+    formData.append("inspection_id", inspection_id);
+    formData.append("location", location);
+
+    const res = await fetch(API + "/upload", {
+      method: "POST",
+      headers: {
+        Authorization: 'Bearer ' + localStorage.getItem('token')
+      },
+      body: formData
+    });
+
+    const data = await res.json();
+
+    if (data.error) {
+      alert(data.error);
+    } else {
+      alert("✅ " + side + " " + translations[lang].success);
+    }
+
+  }, () => {
+    alert("❌ " + translations[lang].gps);
+  });
+}
+
+
+// 🔁 NAV
+function goDashboard(){ window.location.href='dashboard.html'; }
+function goUpload(){ window.location.href='index.html'; }
+function goGallery(){ window.location.href='gallery.html'; }
+function goDrivers(){ window.location.href='drivers.html'; }
+
+function logout(){
+  localStorage.removeItem('token');
+  window.location.href='auth.html';
+}
+
+// 🔥 ACTIVE TAB
+document.getElementById('navUpload').classList.add('active');
+
+// INIT
+applyLang();
+loadCompany();
+
+</script>
+
+</body>
+</html>

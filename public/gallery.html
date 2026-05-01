@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Gallery</title>
+
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<!-- HEADER -->
+<div class="topbar">
+  <div class="company" id="companyName">...</div>
+
+  <div class="menu">
+    <select id="lang" class="lang">
+      <option value="en">EN</option>
+      <option value="pl">PL</option>
+      <option value="uk">UA</option>
+    </select>
+
+    <button onclick="goDashboard()">🏠 Dashboard</button>
+    <button onclick="goUpload()">📸 Upload</button>
+    <button class="active">🖼 Gallery</button>
+    <button onclick="goDrivers()">👤 Drivers</button>
+    <button onclick="logout()">🚪 Logout</button>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- CONTROL -->
+<div class="card">
+  <h3>Gallery</h3>
+
+  <input id="containerInput" placeholder="Container">
+  <button class="btn" onclick="loadPhotos()">Load</button>
+
+  <div style="margin-top:10px;">
+    <button class="btn" onclick="generatePDF()">📄 PDF</button>
+    <button class="btn" onclick="runAI()">🤖 AI</button>
+    <button class="btn" onclick="compare()">⚖️ Compare</button>
+  </div>
+
+  <div id="inspectionList" style="margin-top:10px;"></div>
+</div>
+
+<!-- GALLERY -->
+<div id="gallery" style="display:flex; flex-wrap:wrap;"></div>
+
+</div>
+
+<!-- MODAL -->
+<div id="imageModal" onclick="closeModal()" style="
+display:none;
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.9);
+justify-content:center;
+align-items:center;">
+  <img id="modalImg" style="max-width:90%; max-height:90%;">
+</div>
+
+<script>
+
+const API = 'http://localhost:3000/api';
+const BASE = 'http://localhost:3000';
+
+function $(id){ return document.getElementById(id); }
+
+// 🔐 CHECK AUTH
+if (!localStorage.getItem('token')) {
+  window.location.href = 'auth.html';
+}
+
+let allData = [];
+let grouped = {};
+
+/* COMPANY */
+async function loadCompany(){
+  try {
+    const res = await fetch(API+'/company/me',{
+      headers:{ Authorization:'Bearer '+localStorage.getItem('token') }
+    });
+
+    const data = await res.json();
+    $('companyName').innerText = data.name || 'NO NAME';
+
+  } catch(e){
+    console.error(e);
+  }
+}
+
+/* LOAD PHOTOS */
+async function loadPhotos(){
+  const container = $('containerInput').value.trim();
+  if(!container) return;
+
+  $('gallery').innerHTML = "Loading...";
+  $('inspectionList').innerHTML = "";
+
+  try {
+    const res = await fetch(API+'/history/'+container,{
+      headers:{ Authorization:'Bearer '+localStorage.getItem('token') }
+    });
+
+    if(!res.ok) throw new Error();
+
+    const data = await res.json();
+
+    allData = data;
+
+    if(!data.length){
+      $('gallery').innerHTML = "No data";
+      return;
+    }
+
+    groupData();
+    renderInspectionList();
+    renderGallery();
+
+  } catch(e){
+    console.error(e);
+    $('gallery').innerHTML = "Error loading data";
+  }
+}
+
+/* GROUP BY INSPECTION */
+function groupData(){
+  grouped = {};
+
+  allData.forEach(i=>{
+    if(!grouped[i.inspection_id]) grouped[i.inspection_id]=[];
+    grouped[i.inspection_id].push(i);
+  });
+}
+
+/* INSPECTION LIST */
+function renderInspectionList(){
+  const list = $('inspectionList');
+  list.innerHTML='';
+
+  Object.keys(grouped).reverse().forEach(id=>{
+    list.innerHTML += `
+      <label>
+        <input type="checkbox" value="${id}" onchange="renderGallery()">
+        ${id}
+      </label><br>
+    `;
+  });
+}
+
+/* SELECTED */
+function getSelected(){
+  return Array.from(document.querySelectorAll('#inspectionList input:checked'))
+    .map(x=>x.value);
+}
+
+/* RENDER GALLERY */
+function renderGallery(){
+  const gallery = $('gallery');
+  gallery.innerHTML='';
+
+  const selected = getSelected();
+  const ids = selected.length ? selected : Object.keys(grouped);
+
+  ids.forEach(id=>{
+
+    const block = document.createElement('div');
+    block.className = 'card';
+    block.style.width = '100%';
+
+    block.innerHTML = `<h3>📦 Inspection: ${id}</h3>`;
+
+    const row = document.createElement('div');
+    row.style.display='flex';
+    row.style.flexWrap='wrap';
+
+    grouped[id].forEach(img=>{
+
+      const el = document.createElement('div');
+      el.className='card';
+      el.style.width='220px';
+
+      el.innerHTML = `
+        <img src="${BASE}${img.file_path}" 
+             onclick="openModal(this.src)" 
+             style="width:100%; cursor:pointer;">
+        <div><b>${img.side}</b></div>
+        <div style="font-size:12px;">${new Date(img.created_at).toLocaleString()}</div>
+      `;
+
+      row.appendChild(el);
+    });
+
+    block.appendChild(row);
+    gallery.appendChild(block);
+  });
+}
+
+/* PDF FIXED */
+async function generatePDF(){
+  const container = document.getElementById('containerInput').value;
+
+  if(!container){
+    alert('Enter container');
+    return;
+  }
+
+  try {
+    const res = await fetch(API + '/pdf/' + container, {
+      headers: {
+        Authorization: 'Bearer ' + localStorage.getItem('token')
+      }
+    });
+
+    if(!res.ok){
+      alert('PDF error');
+      return;
+    }
+
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+
+    window.open(url, '_blank');
+
+  } catch(e){
+    console.error(e);
+    alert('PDF failed');
+  }
+}
+
+/* COMPARE */
+function compare(){
+  const selected = getSelected();
+  if(selected.length<2) return alert("Select 2 inspections");
+
+  alert("Compare next step");
+}
+
+/* AI */
+function runAI(){
+  alert("AI next step");
+}
+
+/* NAV */
+function goDashboard(){ window.location.href='dashboard.html'; }
+function goUpload(){ window.location.href='index.html'; }
+function goDrivers(){ window.location.href='drivers.html'; }
+
+function logout(){
+  localStorage.removeItem('token');
+  window.location.href='auth.html';
+}
+
+/* MODAL */
+function openModal(src){
+  $('modalImg').src = src;
+  $('imageModal').style.display="flex";
+}
+
+function closeModal(){
+  $('imageModal').style.display="none";
+}
+
+/* INIT */
+loadCompany();
+
+</script>
+
+</body>
+</html>
